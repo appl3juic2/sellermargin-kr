@@ -30,6 +30,8 @@ import { MarginCalculatorPanel } from './components/MarginCalculatorPanel';
 import { MarginResultPanel } from './components/MarginResultPanel';
 import { AiCopyGeneratorPanel } from './components/AiCopyGeneratorPanel';
 import { SavedItemsView } from './components/SavedItemsView';
+import { AffiliateToolsSection } from './components/AffiliateToolsSection';
+import { AdSlot } from './components/AdSlot';
 
 const STORAGE_KEY = 'sellermargin_saved_products_v1';
 
@@ -446,35 +448,41 @@ export default function App() {
 
         {/* Active View Content */}
         {activeTab === 'saved' ? (
-          <SavedItemsView
-            items={savedItems}
-            onLoadItem={handleLoadSavedItem}
-            onDeleteItem={handleDeleteSavedItem}
-            onGoToWorkbench={() => setActiveTab('workbench')}
-          />
+          <div className="space-y-6">
+            <SavedItemsView
+              items={savedItems}
+              onLoadItem={handleLoadSavedItem}
+              onDeleteItem={handleDeleteSavedItem}
+              onGoToWorkbench={() => setActiveTab('workbench')}
+            />
+            <AdSlot placement="saved-inline" />
+          </div>
         ) : activeTab === 'ai' ? (
-          <AiCopyGeneratorPanel
-            productQuery={aiProductQuery}
-            category={aiCategory}
-            features={aiFeatures}
-            tone={aiTone}
-            platform={inputs.platform}
-            recommendedPriceKrw={result.isValid ? result.recommendedPriceKrw : 0}
-            generatedCopy={generatedCopy}
-            isLoading={isGenerating}
-            error={aiError}
-            notice={aiNotice}
-            geminiKey={geminiKey}
-            copiedKey={copiedKey}
-            onProductQueryChange={setAiProductQuery}
-            onCategoryChange={setAiCategory}
-            onFeaturesChange={setAiFeatures}
-            onToneChange={setAiTone}
-            onSaveGeminiKey={handleSaveGeminiKey}
-            onClearGeminiKey={handleClearGeminiKey}
-            onGenerate={handleGenerateCopy}
-            onCopyText={handleCopyText}
-          />
+          <div className="space-y-6">
+            <AiCopyGeneratorPanel
+              productQuery={aiProductQuery}
+              category={aiCategory}
+              features={aiFeatures}
+              tone={aiTone}
+              platform={inputs.platform}
+              recommendedPriceKrw={result.isValid ? result.recommendedPriceKrw : 0}
+              generatedCopy={generatedCopy}
+              isLoading={isGenerating}
+              error={aiError}
+              notice={aiNotice}
+              geminiKey={geminiKey}
+              copiedKey={copiedKey}
+              onProductQueryChange={setAiProductQuery}
+              onCategoryChange={setAiCategory}
+              onFeaturesChange={setAiFeatures}
+              onToneChange={setAiTone}
+              onSaveGeminiKey={handleSaveGeminiKey}
+              onClearGeminiKey={handleClearGeminiKey}
+              onGenerate={handleGenerateCopy}
+              onCopyText={handleCopyText}
+            />
+            <AdSlot placement="ai-inline" />
+          </div>
         ) : (
           <div className="space-y-8">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
@@ -497,6 +505,10 @@ export default function App() {
                 />
               </div>
             </div>
+
+            <AdSlot placement="workbench-inline" />
+
+            <AffiliateToolsSection />
 
             {activeTab === 'workbench' && (
               <AiCopyGeneratorPanel
