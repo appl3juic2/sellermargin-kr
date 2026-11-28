@@ -1,0 +1,49 @@
+# 셀러마진 — 스마트스토어 구매대행 마진 계산기 & AI 상세페이지 스튜디오
+
+타오바오·핀둬둬 위안화 원가를 넣으면 네이버 스마트스토어 권장 판매가·순수익·마진율을 실시간으로 계산하고,
+Gemini AI로 상품명·상세페이지 카피·SEO 검색 태그 10개를 만들어 주는 셀러용 워크벤치입니다.
+
+- **공개 배포 주소:** https://appl3juic2.github.io/sellermargin-kr/
+- **호스팅:** GitHub Pages (정적 빌드, `main` 브랜치 푸시 시 GitHub Actions가 자동 배포)
+
+## 기능
+
+| 기능 | 동작 방식 |
+| --- | --- |
+| 마진 계산기 · 판매가 시뮬레이션 | 100% 브라우저에서 즉시 계산 |
+| 상품 저장 목록 · CSV 내보내기 | 브라우저 `localStorage`에 저장, CSV 즉시 다운로드 |
+| AI 상세페이지 카피 · SEO 태그 | ① 무료 Gemini API 키(BYOK)를 넣으면 브라우저에서 직접 호출 ② 키가 없으면 스마트스토어 SEO 기본 템플릿으로 즉시 생성 |
+
+## AI 카피 사용법 (BYOK)
+
+1. [Google AI Studio](https://aistudio.google.com/apikey)에서 무료 Gemini API 키를 발급받습니다.
+2. 앱의 **AI 연결 (선택)** 칸에 키를 붙여넣고 `키 저장`을 누릅니다.
+3. 키는 이 브라우저의 `localStorage`(`sellermargin_gemini_api_key_v1`)에만 저장되며, 어느 서버로도 전송되지 않습니다.
+4. 키가 없어도 `상품명 · 상세 카피 · 태그 10개 생성` 버튼은 기본 SEO 템플릿으로 동작합니다.
+
+> 저장소에는 어떤 API 키도 포함되어 있지 않습니다. 정적 호스팅에서는 서버 프록시가 없으므로 키는 항상 사용자 브라우저에서만 사용됩니다.
+
+## 로컬 실행
+
+```bash
+npm install
+npm run dev        # Vite 개발 서버
+npm run build      # 정적 빌드 → dist/
+npm run preview    # 빌드 결과 미리보기 (http://localhost:4173/sellermargin-kr/)
+```
+
+`vite.config.ts`의 `base`는 GitHub Pages 프로젝트 경로(`/sellermargin-kr/`)로 설정되어 있습니다.
+
+## 선택: 서버 모드 (Express + Gemini)
+
+원한다면 서버에서 Gemini를 호출하는 기존 방식을 그대로 쓸 수 있습니다.
+
+```bash
+cp .env.example .env.local   # GEMINI_API_KEY 입력
+npm run dev
+```
+
+## 배포 구조
+
+- `.github/workflows/deploy.yml` — `main` 푸시마다 `npm ci && npm run build` 후 `dist/`를 GitHub Pages로 배포
+- Settings → Pages → Source: **GitHub Actions**

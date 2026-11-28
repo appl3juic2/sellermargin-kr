@@ -1,0 +1,6 @@
+{
+  "name": "셀러마진 — 스마트스토어 구매대행 마진 계산기 & AI 상세페이지 스튜디오",
+  "description": "타오바오·핀둬둬 위안화 원가 기반 네이버 스마트스토어 판매가·순수익·마진율 실시간 계산기와 Gemini AI 상품명·상세페이지·SEO 검색태그 생성 워크벤치",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
