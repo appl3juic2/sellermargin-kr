@@ -66,10 +66,12 @@ npm run dev
 
 ```bash
 npm run build
-rm -rf .tmp-ghp && mkdir -p .tmp-ghp && cp -r dist/. .tmp-ghp/
-cd .tmp-ghp && git init -b gh-pages && git add -A && git commit -m "deploy" \
-  && git push https://github.com/appl3juic2/sellermargin-kr.git gh-pages:gh-pages
+tmp=$(mktemp -d) && cp -r dist/. "$tmp"/
+cd "$tmp" && git init -b gh-pages && git add -A && git commit -m "deploy" \
+  && git push --force https://github.com/appl3juic2/sellermargin-kr.git gh-pages:gh-pages
 ```
+
+> `gh-pages`는 빌드 산출물만 담는 브랜치라 이력은 `main`이 기준입니다. 그래서 매번 새 커밋으로 force 푸시합니다.
 
 > 참고: 이 저장소의 Pickle GitHub App에는 `workflows` 권한이 없어 `.github/workflows/*` 파일은 푸시할 수 없습니다.
 > Actions 기반 자동 배포를 쓰려면 `deploy/github-pages-workflow.yml`을 `.github/workflows/deploy.yml`로 옮긴 뒤
