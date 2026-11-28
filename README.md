@@ -43,7 +43,21 @@ cp .env.example .env.local   # GEMINI_API_KEY 입력
 npm run dev
 ```
 
-## 배포 구조
+## 배포 구조 (현재 적용된 방식)
 
-- `.github/workflows/deploy.yml` — `main` 푸시마다 `npm ci && npm run build` 후 `dist/`를 GitHub Pages로 배포
-- Settings → Pages → Source: **GitHub Actions**
+- GitHub Pages 소스: **`gh-pages` 브랜치 / (root)** — 저장소 Settings → Pages에서 확인
+- `main` 브랜치: 소스 코드
+- `gh-pages` 브랜치: 빌드 결과물(`dist/`)만 올린 배포 브랜치 (`.nojekyll` 포함)
+
+빌드를 갱신해 다시 배포할 때:
+
+```bash
+npm run build
+rm -rf .tmp-ghp && mkdir -p .tmp-ghp && cp -r dist/. .tmp-ghp/
+cd .tmp-ghp && git init -b gh-pages && git add -A && git commit -m "deploy" \
+  && git push https://github.com/appl3juic2/sellermargin-kr.git gh-pages:gh-pages
+```
+
+> 참고: 이 저장소의 Pickle GitHub App에는 `workflows` 권한이 없어 `.github/workflows/*` 파일은 푸시할 수 없습니다.
+> Actions 기반 자동 배포를 쓰려면 `deploy/github-pages-workflow.yml`을 `.github/workflows/deploy.yml`로 옮긴 뒤
+> GitHub 웹에서 커밋하고 Settings → Pages → Source를 **GitHub Actions**로 바꾸면 됩니다.
