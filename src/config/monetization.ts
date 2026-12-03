@@ -55,7 +55,7 @@ export const AFFILIATE_CONFIG: AffiliateConfig = {
       specHint:
         'A6(100×150mm) 라벨 지원 · USB 또는 무선 연결 · 쓰는 택배사 운송장 양식 호환 확인',
       keyword: '감열식 라벨 프린터 운송장',
-      link: '',
+      link: 'https://link.coupang.com/a/jbtak5AXUy',
       tag: '입문 필수',
     },
     {
@@ -65,7 +65,7 @@ export const AFFILIATE_CONFIG: AffiliateConfig = {
         '프린터를 사면 계속 쓰는 소모품입니다. 규격이 안 맞으면 출력이 밀리므로 함께 준비하세요.',
       specHint: '100×150mm · 1롤 250~500매 · 프린터 권장 규격과 같은지 확인',
       keyword: '감열 라벨지 100x150 운송장',
-      link: '',
+      link: 'https://link.coupang.com/a/jbtcclSaCO',
       tag: '소모품',
     },
     {
@@ -75,7 +75,7 @@ export const AFFILIATE_CONFIG: AffiliateConfig = {
         '의류·잡화 구매대행은 박스보다 비닐 포장이 배송비와 파손 모두 유리합니다.',
       specHint: '접착 스트립(양면 테이프) 있는 타입 · 상품 크기별 2~3가지 사이즈',
       keyword: 'OPP 포장 봉투 접착',
-      link: '',
+      link: 'https://link.coupang.com/a/jbtdPN2BSm',
       tag: '소모품',
     },
     {
@@ -85,7 +85,7 @@ export const AFFILIATE_CONFIG: AffiliateConfig = {
         '박스 포장 시간을 줄여 주고, 테이프가 들러붙어 상품이 찌그러지는 일을 막습니다.',
       specHint: '48mm 테이프 호환 디스펜서 · 투명 테이프 5~10롤 묶음',
       keyword: '박스 테이프 디스펜서',
-      link: '',
+      link: 'https://link.coupang.com/a/jbtfmY2jaS',
       tag: '소모품',
     },
     {
@@ -95,7 +95,7 @@ export const AFFILIATE_CONFIG: AffiliateConfig = {
         '무게를 모르면 배송비를 잘못 받습니다. 실측 무게로 배송비를 계산하면 마진이 새지 않습니다.',
       specHint: '최대 5~10kg · 1g 단위 · 상품을 올려도 화면이 가려지지 않는 분리형 표시창',
       keyword: '전자저울 5kg 1g',
-      link: '',
+      link: 'https://link.coupang.com/a/jbtg2z4Qfs',
       tag: '입문 필수',
     },
     {
@@ -105,7 +105,7 @@ export const AFFILIATE_CONFIG: AffiliateConfig = {
         '파손 클레임 한 건이면 그 달 마진이 사라집니다. 깨지기 쉬운 카테고리는 필수입니다.',
       specHint: '에어캡 롤 또는 개별 에어백 · 박스 크기에 맞춰 1~2종',
       keyword: '에어캡 완충재 롤',
-      link: '',
+      link: 'https://link.coupang.com/a/jbtiw8qn00',
       tag: '파손 방지',
     },
   ],
