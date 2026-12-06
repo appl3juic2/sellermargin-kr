@@ -192,7 +192,7 @@ export function ConsignmentResultPanel({
                 <span className="font-mono tabular-nums font-semibold">
                   {formatKRW(result.returnRiskCostKrw)}
                 </span>
-                를 반품 비용으로 미리 빼고 봐야 합니다. 100건 판매 시 예상 실질 순이익은{' '}
+                을 반품 비용으로 미리 빼고 봐야 합니다. 100건 판매 시 예상 실질 순이익은{' '}
                 <span className="font-mono tabular-nums font-semibold">
                   {formatKRW(result.adjustedProfitKrw * 100)}
                 </span>
