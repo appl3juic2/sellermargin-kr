@@ -10,6 +10,68 @@ interface SavedItemsViewProps {
   onGoToWorkbench: () => void;
 }
 
+type SourceFilter = 'all' | 'taobao' | 'pinduoduo' | 'consignment';
+
+/** 해외구매대행 · 국내 위탁 두 모델을 같은 표에서 비교할 수 있게 정리합니다. */
+function itemSourceLabel(item: SavedProductItem): string {
+  if (item.kind === 'consignment') {
+    const supplier = item.inputs.supplierLabel || '국내 위탁';
+    return item.inputs.supplierCode ? `${supplier} ${item.inputs.supplierCode}` : supplier;
+  }
+  return item.inputs.platform === 'taobao' ? '타오바오' : '핀둬둬';
+}
+
+function itemKindLabel(item: SavedProductItem): string {
+  return item.kind === 'consignment' ? '국내 위탁' : '해외구매대행';
+}
+
+function itemTaxLabel(item: SavedProductItem): string {
+  return item.inputs.taxType === 'simplified' ? '간이과세' : '일반과세';
+}
+
+function itemCostText(item: SavedProductItem): string {
+  return item.kind === 'consignment'
+    ? formatKRW(item.inputs.supplyPriceKrw)
+    : formatCNY(item.inputs.costCny);
+}
+
+function itemTotalCostKrw(item: SavedProductItem): number {
+  return item.kind === 'consignment'
+    ? item.result.supplyTotalKrw
+    : item.result.totalOverseasCostKrw;
+}
+
+function itemPriceKrw(item: SavedProductItem): number {
+  return item.kind === 'consignment'
+    ? item.result.sellingPriceKrw
+    : item.result.recommendedPriceKrw;
+}
+
+function itemProfitKrw(item: SavedProductItem): number {
+  return item.kind === 'consignment' ? item.result.adjustedProfitKrw : item.result.netProfitKrw;
+}
+
+function itemMarginPercent(item: SavedProductItem): number {
+  return item.kind === 'consignment'
+    ? item.result.adjustedMarginPercent
+    : item.result.actualMarginPercent;
+}
+
+function itemReturnRate(item: SavedProductItem): number | null {
+  return item.kind === 'consignment' ? item.result.returnRatePercent : null;
+}
+
+function itemMonthlyNote(item: SavedProductItem): string {
+  return item.kind === 'consignment'
+    ? `${item.inputs.supplierLabel || '국내 위탁'} · 반품 ${formatPercent(
+        item.result.returnRatePercent,
+        0
+      )} · ${new Date(item.savedAt).toLocaleDateString('ko-KR')}`
+    : `${item.inputs.platform === 'taobao' ? '타오바오' : '핀둬둬'} · ${
+        item.inputs.taxType === 'simplified' ? '간이과세' : '일반과세'
+      } · ${new Date(item.savedAt).toLocaleDateString('ko-KR')}`;
+}
+
 export function SavedItemsView({
   items,
   onLoadItem,
@@ -17,37 +79,44 @@ export function SavedItemsView({
   onGoToWorkbench,
 }: SavedItemsViewProps) {
   const [searchQuery, setSearchQuery] = useState('');
-  const [platformFilter, setPlatformFilter] = useState<'all' | 'taobao' | 'pinduoduo'>('all');
+  const [sourceFilter, setSourceFilter] = useState<SourceFilter>('all');
 
   const filteredItems = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return items.filter((item) => {
-      const matchesPlatform =
-        platformFilter === 'all' || item.inputs.platform === platformFilter;
+      const matchesSource = (() => {
+        if (sourceFilter === 'all') return true;
+        if (sourceFilter === 'consignment') return item.kind === 'consignment';
+        return item.kind !== 'consignment' && item.inputs.platform === sourceFilter;
+      })();
       const matchesQuery =
         !q ||
         item.inputs.productName.toLowerCase().includes(q) ||
+        itemSourceLabel(item).toLowerCase().includes(q) ||
         (item.generatedCopy?.seoTags.some((t) => t.toLowerCase().includes(q)) ?? false);
-      return matchesPlatform && matchesQuery;
+      return matchesSource && matchesQuery;
     });
-  }, [items, searchQuery, platformFilter]);
+  }, [items, searchQuery, sourceFilter]);
 
   const handleExportCsv = () => {
     if (filteredItems.length === 0) return;
 
     const headers = [
+      '구분',
       '저장일시',
       '상품명',
-      '소싱플랫폼',
+      '소싱/공급처',
       '과세유형',
       '위안화원가(CNY)',
       '적용환율',
+      '매입원가(KRW)',
       '총원가(KRW)',
-      '권장판매가(KRW)',
+      '판매가(KRW)',
       '스토어수수료(KRW)',
       '예상부가세(KRW)',
       '예상순수익(KRW)',
-      '실제마진율(%)',
+      '실질마진율(%)',
+      '반품률(%)',
       '추천상품명1',
       '추천검색태그10개',
     ];
@@ -58,18 +127,23 @@ export function SavedItemsView({
     };
 
     const rows = filteredItems.map((item) => [
+      itemKindLabel(item),
       new Date(item.savedAt).toLocaleString('ko-KR'),
       item.inputs.productName || '미입력 상품',
-      item.inputs.platform === 'taobao' ? '타오바오' : '핀둬둬',
+      itemSourceLabel(item),
       item.inputs.taxType === 'simplified' ? '간이과세자' : '일반과세자',
-      item.inputs.costCny,
-      item.inputs.exchangeRate,
-      item.result.totalOverseasCostKrw,
-      item.result.recommendedPriceKrw,
-      item.result.naverFeeKrw,
+      item.kind === 'consignment' ? '' : item.inputs.costCny,
+      item.kind === 'consignment' ? '' : item.inputs.exchangeRate,
+      item.kind === 'consignment'
+        ? item.inputs.supplyPriceKrw
+        : Math.round(item.result.totalSourcingCostKrw),
+      itemTotalCostKrw(item),
+      itemPriceKrw(item),
+      item.kind === 'consignment' ? item.result.totalFeeKrw : item.result.naverFeeKrw,
       item.result.vatKrw,
-      item.result.netProfitKrw,
-      item.result.actualMarginPercent.toFixed(1),
+      Math.round(itemProfitKrw(item)),
+      itemMarginPercent(item).toFixed(1),
+      itemReturnRate(item) ?? '',
       item.generatedCopy?.recommendedTitles[0] ?? '',
       item.generatedCopy?.seoTags.join(', ') ?? '',
     ]);
@@ -101,7 +175,8 @@ export function SavedItemsView({
             저장된 소싱 상품 ({items.length}건)
           </h2>
           <p className="text-xs text-slate-500 mt-0.5">
-            계산한 마진 조건과 생성된 AI 카피·태그를 브라우저에 보관하고 엑셀(CSV)로 내보냅니다
+            해외구매대행·국내 위탁 조건과 생성된 AI 카피·태그를 브라우저에 보관하고 엑셀(CSV)로
+            내보냅니다
           </p>
         </div>
 
@@ -115,7 +190,7 @@ export function SavedItemsView({
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="상품명 · 태그 검색"
+              placeholder="상품명 · 태그 · 공급처 검색"
               className="h-9 pl-8 pr-3 w-48 sm:w-56 text-xs text-slate-900 bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/15"
             />
           </div>
@@ -126,14 +201,15 @@ export function SavedItemsView({
                 { value: 'all', label: '전체' },
                 { value: 'taobao', label: '타오바오' },
                 { value: 'pinduoduo', label: '핀둬둬' },
+                { value: 'consignment', label: '국내 위탁' },
               ] as const
             ).map((f) => (
               <button
                 key={f.value}
                 type="button"
-                onClick={() => setPlatformFilter(f.value)}
+                onClick={() => setSourceFilter(f.value)}
                 className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                  platformFilter === f.value
+                  sourceFilter === f.value
                     ? 'bg-white text-slate-900 shadow-xs'
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
@@ -160,11 +236,10 @@ export function SavedItemsView({
           <div className="w-11 h-11 rounded-lg bg-slate-100 flex items-center justify-center text-slate-500 mx-auto mb-3">
             <FolderOpen className="w-5 h-5" aria-hidden="true" />
           </div>
-          <h3 className="text-sm font-semibold text-slate-900">
-            저장된 상품이 아직 없습니다
-          </h3>
+          <h3 className="text-sm font-semibold text-slate-900">저장된 상품이 아직 없습니다</h3>
           <p className="text-xs text-slate-500 mt-1.5 max-w-sm mx-auto leading-relaxed">
-            마진 계산기와 AI 카피 생성기에서 상품을 검토한 뒤 상단의 &ldquo;현재 상품 저장&rdquo; 버튼을 누르면 이곳에 누적 정리됩니다.
+            마진 계산기(해외구매대행)나 국내 위탁 계산기에서 조건을 검토한 뒤 상단의 &ldquo;현재
+            상품 저장&rdquo; 버튼을 누르면 이곳에 누적 정리됩니다.
           </p>
           <button
             type="button"
@@ -184,9 +259,9 @@ export function SavedItemsView({
             <thead>
               <tr className="border-b border-slate-200 bg-slate-50/70 text-xs text-slate-500">
                 <th className="px-6 py-2.5 text-left font-medium">상품명 · 조건</th>
-                <th className="px-4 py-2.5 text-right font-medium">위안화 원가</th>
+                <th className="px-4 py-2.5 text-right font-medium">원가 (위안화·공급가)</th>
                 <th className="px-4 py-2.5 text-right font-medium">총 원가</th>
-                <th className="px-4 py-2.5 text-right font-medium">권장 판매가</th>
+                <th className="px-4 py-2.5 text-right font-medium">판매가</th>
                 <th className="px-4 py-2.5 text-right font-medium">순수익</th>
                 <th className="px-4 py-2.5 text-right font-medium">마진율</th>
                 <th className="px-4 py-2.5 text-left font-medium">AI 카피</th>
@@ -200,31 +275,38 @@ export function SavedItemsView({
                     <div className="font-medium text-slate-900 truncate">
                       {item.inputs.productName || '이름 없는 상품'}
                     </div>
-                    <div className="text-xs text-slate-500 mt-0.5">
-                      {item.inputs.platform === 'taobao' ? '타오바오' : '핀둬둬'} ·{' '}
-                      {item.inputs.taxType === 'simplified' ? '간이과세' : '일반과세'} ·{' '}
-                      {new Date(item.savedAt).toLocaleDateString('ko-KR')}
+                    <div className="text-xs text-slate-500 mt-0.5 flex items-center gap-1.5">
+                      <span
+                        className={`px-1.5 py-0.5 rounded text-[10px] font-semibold whitespace-nowrap ${
+                          item.kind === 'consignment'
+                            ? 'bg-emerald-50 text-emerald-700'
+                            : 'bg-slate-100 text-slate-600'
+                        }`}
+                      >
+                        {itemKindLabel(item)}
+                      </span>
+                      <span className="truncate">{itemMonthlyNote(item)}</span>
                     </div>
                   </td>
                   <td className="px-4 py-3 text-right font-mono tabular-nums text-slate-700 whitespace-nowrap">
-                    {formatCNY(item.inputs.costCny)}
+                    {itemCostText(item)}
                   </td>
                   <td className="px-4 py-3 text-right font-mono tabular-nums text-slate-700 whitespace-nowrap">
-                    {formatKRW(item.result.totalOverseasCostKrw)}
+                    {formatKRW(itemTotalCostKrw(item))}
                   </td>
                   <td className="px-4 py-3 text-right font-mono tabular-nums font-semibold text-slate-900 whitespace-nowrap">
-                    {formatKRW(item.result.recommendedPriceKrw)}
+                    {formatKRW(itemPriceKrw(item))}
                   </td>
                   <td
                     className={`px-4 py-3 text-right font-mono tabular-nums font-semibold whitespace-nowrap ${
-                      item.result.netProfitKrw <= 0 ? 'text-red-600' : 'text-emerald-700'
+                      itemProfitKrw(item) <= 0 ? 'text-red-600' : 'text-emerald-700'
                     }`}
                   >
-                    {item.result.netProfitKrw > 0 ? '+' : ''}
-                    {formatKRW(item.result.netProfitKrw)}
+                    {itemProfitKrw(item) > 0 ? '+' : ''}
+                    {formatKRW(itemProfitKrw(item))}
                   </td>
                   <td className="px-4 py-3 text-right font-mono tabular-nums text-slate-700 whitespace-nowrap">
-                    {formatPercent(item.result.actualMarginPercent)}
+                    {formatPercent(itemMarginPercent(item))}
                   </td>
                   <td className="px-4 py-3 text-xs text-slate-600 whitespace-nowrap">
                     {item.generatedCopy

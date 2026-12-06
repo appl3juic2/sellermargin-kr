@@ -6,6 +6,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BookmarkPlus, Check } from 'lucide-react';
 import type {
+  ConsignmentInputs,
+  ConsignmentSimulationRow,
   CopyGenerationInput,
   CopyTone,
   GeneratedCopy,
@@ -21,6 +23,12 @@ import {
   type SamplePreset,
 } from './utils/marginCalculator';
 import {
+  calculateConsignment,
+  DEFAULT_CONSIGNMENT_INPUTS,
+  generateConsignmentSimulations,
+  type ConsignmentPreset,
+} from './utils/consignmentCalculator';
+import {
   buildTemplateCopy,
   generateCopyWithGemini,
   loadGeminiApiKey,
@@ -28,6 +36,8 @@ import {
 } from './utils/copyGenerator';
 import { MarginCalculatorPanel } from './components/MarginCalculatorPanel';
 import { MarginResultPanel } from './components/MarginResultPanel';
+import { ConsignmentCalculatorPanel } from './components/ConsignmentCalculatorPanel';
+import { ConsignmentResultPanel } from './components/ConsignmentResultPanel';
 import { AiCopyGeneratorPanel } from './components/AiCopyGeneratorPanel';
 import { SavedItemsView } from './components/SavedItemsView';
 import { AffiliateToolsSection } from './components/AffiliateToolsSection';
@@ -75,6 +85,8 @@ async function copyToClipboard(text: string): Promise<boolean> {
 export default function App() {
   const [activeTab, setActiveTab] = useState<WorkspaceTab>('workbench');
   const [inputs, setInputs] = useState<MarginInputs>(DEFAULT_MARGIN_INPUTS);
+  const [consignmentInputs, setConsignmentInputs] =
+    useState<ConsignmentInputs>(DEFAULT_CONSIGNMENT_INPUTS);
 
   // AI copy state (productQuery stays synced when user edits calculator product name unless manually diverged)
   const [aiProductQuery, setAiProductQuery] = useState<string>(
@@ -128,6 +140,14 @@ export default function App() {
 
   const result = useMemo(() => calculateMargin(inputs), [inputs]);
   const simulations = useMemo(() => generateSimulations(inputs), [inputs]);
+  const consignmentResult = useMemo(
+    () => calculateConsignment(consignmentInputs),
+    [consignmentInputs]
+  );
+  const consignmentSimulations = useMemo(
+    () => generateConsignmentSimulations(consignmentInputs),
+    [consignmentInputs]
+  );
 
   const handleInputChange = useCallback(
     <K extends keyof MarginInputs>(key: K, value: MarginInputs[K]) => {
@@ -178,6 +198,36 @@ export default function App() {
 
   const handleSelectSimulation = useCallback((row: SimulationRow) => {
     setInputs((prev) => ({
+      ...prev,
+      calcMode: 'targetMargin',
+      targetMarginPercent: row.marginTarget,
+    }));
+  }, []);
+
+  /* ---------------- 국내 위탁판매 상태 · 핸들러 ---------------- */
+
+  const handleConsignmentChange = useCallback(
+    <K extends keyof ConsignmentInputs>(key: K, value: ConsignmentInputs[K]) => {
+      setConsignmentInputs((prev) => ({ ...prev, [key]: value }));
+    },
+    []
+  );
+
+  const handleApplyConsignmentPreset = useCallback(
+    (preset: ConsignmentPreset) => {
+      setConsignmentInputs((prev) => ({ ...prev, ...preset.inputs }));
+      showToast(`"${preset.label}" 공급 조건을 불러왔습니다. (${preset.code})`);
+    },
+    [showToast]
+  );
+
+  const handleResetConsignment = useCallback(() => {
+    setConsignmentInputs(DEFAULT_CONSIGNMENT_INPUTS);
+    showToast('위탁 계산 조건을 기본값으로 초기화했습니다.');
+  }, [showToast]);
+
+  const handleSelectConsignmentSimulation = useCallback((row: ConsignmentSimulationRow) => {
+    setConsignmentInputs((prev) => ({
       ...prev,
       calcMode: 'targetMargin',
       targetMarginPercent: row.marginTarget,
@@ -298,6 +348,24 @@ export default function App() {
   }, [showToast]);
 
   const handleSaveCurrentProduct = useCallback(() => {
+    if (activeTab === 'consignment') {
+      if (!consignmentResult.isValid) {
+        showToast('유효한 위탁 마진 조건을 입력한 뒤 저장할 수 있습니다.');
+        return;
+      }
+      const newConsignmentItem: SavedProductItem = {
+        kind: 'consignment',
+        id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        savedAt: new Date().toISOString(),
+        inputs: { ...consignmentInputs },
+        result: { ...consignmentResult },
+        generatedCopy: null,
+      };
+      setSavedItems((prev) => [newConsignmentItem, ...prev].slice(0, 100));
+      showToast('현재 위탁 상품의 공급·판매 조건을 저장했습니다.');
+      return;
+    }
+
     if (!result.isValid) {
       showToast('유효한 마진 조건을 입력한 뒤 저장할 수 있습니다.');
       return;
@@ -313,10 +381,24 @@ export default function App() {
 
     setSavedItems((prev) => [newItem, ...prev].slice(0, 100));
     showToast('현재 상품의 마진 조건과 AI 카피를 저장했습니다.');
-  }, [inputs, result, generatedCopy, showToast]);
+  }, [
+    activeTab,
+    consignmentInputs,
+    consignmentResult,
+    inputs,
+    result,
+    generatedCopy,
+    showToast,
+  ]);
 
   const handleLoadSavedItem = useCallback(
     (item: SavedProductItem) => {
+      if (item.kind === 'consignment') {
+        setConsignmentInputs(item.inputs);
+        setActiveTab('consignment');
+        showToast(`"${item.inputs.productName || '저장 상품'}" 위탁 조건을 불러왔습니다.`);
+        return;
+      }
       setInputs(item.inputs);
       setAiProductQuery(item.inputs.productName);
       setGeneratedCopy(item.generatedCopy);
@@ -338,9 +420,43 @@ export default function App() {
   const navItems: { id: WorkspaceTab; label: string }[] = [
     { id: 'workbench', label: '통합 워크벤치' },
     { id: 'calculator', label: '마진 계산기' },
+    { id: 'consignment', label: '국내 위탁' },
     { id: 'ai', label: 'AI 카피·SEO' },
     { id: 'saved', label: `저장 목록 (${savedItems.length})` },
   ];
+
+  const pageMeta: Record<WorkspaceTab, { title: string; description: string; scope: string[] }> = {
+    workbench: {
+      title: '스마트스토어 해외구매대행 마진 계산기',
+      description:
+        '타오바오·핀둬둬 위안화 원가, 배대지 비용, 스마트스토어 수수료, 간이·일반과세를 반영해 권장 판매가와 세후 순수익을 실시간 산출합니다.',
+      scope: ['타오바오 · 핀둬둬', '네이버 스마트스토어'],
+    },
+    calculator: {
+      title: '스마트스토어 해외구매대행 마진 계산기',
+      description:
+        '타오바오·핀둬둬 위안화 원가, 배대지 비용, 스마트스토어 수수료, 간이·일반과세를 반영해 권장 판매가와 세후 순수익을 실시간 산출합니다.',
+      scope: ['타오바오 · 핀둬둬', '네이버 스마트스토어'],
+    },
+    consignment: {
+      title: '국내 위탁판매(오너클랜) 마진 계산기',
+      description:
+        '공급가·공급사 배송비·반품률과 스마트스토어 수수료(주문관리·판매), 부가세를 반영해 실질 순이익과 마진율을 계산합니다.',
+      scope: ['오너클랜 · 도매매', '네이버 스마트스토어'],
+    },
+    ai: {
+      title: 'AI 상세페이지 카피 · 네이버 SEO 스튜디오',
+      description:
+        '계산된 권장 판매가와 소싱 정보를 바탕으로 네이버 상위 노출 상품명과 검색 태그 10개를 생성합니다.',
+      scope: ['타오바오 · 핀둬둬', '네이버 스마트스토어'],
+    },
+    saved: {
+      title: '저장된 소싱 상품 목록',
+      description:
+        '검토를 마친 상품의 원가·판매가·SEO 태그를 한눈에 비교하고 CSV로 내보내세요.',
+      scope: ['해외구매대행 · 국내 위탁'],
+    },
+  };
 
   return (
     <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900">
@@ -356,7 +472,7 @@ export default function App() {
             셀러마진
           </button>
 
-          {/* Zone 2: 4 clean single-line navigation links */}
+          {/* Zone 2: 5 clean single-line navigation links */}
           <nav
             aria-label="주요 작업 영역"
             className="hidden md:flex items-center gap-7 text-sm font-medium"
@@ -424,25 +540,18 @@ export default function App() {
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="max-w-3xl">
             <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-950 text-balance">
-              {activeTab === 'saved'
-                ? '저장된 구매대행 소싱 목록'
-                : activeTab === 'ai'
-                ? 'AI 상세페이지 카피 · 네이버 SEO 스튜디오'
-                : '스마트스토어 해외구매대행 마진 계산기'}
+              {pageMeta[activeTab].title}
             </h1>
-            <p className="mt-1 text-sm text-slate-600">
-              {activeTab === 'saved'
-                ? '검토를 마친 상품의 원가·판매가·SEO 태그를 한눈에 비교하고 CSV로 내보내세요.'
-                : activeTab === 'ai'
-                ? '계산된 권장 판매가와 소싱 정보를 바탕으로 네이버 상위 노출 상품명과 검색 태그 10개를 생성합니다.'
-                : '타오바오·핀둬둬 위안화 원가, 배대지 비용, 스마트스토어 수수료, 간이·일반과세를 반영해 권장 판매가와 세후 순수익을 실시간 산출합니다.'}
-            </p>
+            <p className="mt-1 text-sm text-slate-600">{pageMeta[activeTab].description}</p>
           </div>
 
           <div className="text-xs text-slate-500 flex items-center gap-2 whitespace-nowrap">
-            <span>타오바오 · 핀둬둬</span>
-            <span aria-hidden="true">/</span>
-            <span>네이버 스마트스토어</span>
+            {pageMeta[activeTab].scope.map((item, index) => (
+              <React.Fragment key={item}>
+                {index > 0 && <span aria-hidden="true">/</span>}
+                <span>{item}</span>
+              </React.Fragment>
+            ))}
           </div>
         </div>
 
@@ -483,8 +592,51 @@ export default function App() {
             />
             <AdSlot placement="ai-inline" />
           </div>
+        ) : activeTab === 'consignment' ? (
+          <div className="space-y-8">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+              <div className="lg:col-span-5">
+                <ConsignmentCalculatorPanel
+                  inputs={consignmentInputs}
+                  onChange={handleConsignmentChange}
+                  onApplyPreset={handleApplyConsignmentPreset}
+                  onReset={handleResetConsignment}
+                />
+              </div>
+              <div className="lg:col-span-7">
+                <ConsignmentResultPanel
+                  inputs={consignmentInputs}
+                  result={consignmentResult}
+                  simulations={consignmentSimulations}
+                  copiedKey={copiedKey}
+                  onCopyText={handleCopyText}
+                  onSelectSimulation={handleSelectConsignmentSimulation}
+                />
+              </div>
+            </div>
+
+            <AdSlot placement="workbench-inline" />
+
+            <AffiliateToolsSection />
+          </div>
         ) : (
           <div className="space-y-8">
+            {activeTab === 'workbench' && (
+              <section className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 bg-emerald-50/70 border border-emerald-100 rounded-xl">
+                <p className="text-xs text-emerald-900 leading-relaxed">
+                  오너클랜 같은 <span className="font-semibold">국내 위탁 판매</span> 중이신가요? 공급가·반품률·스마트스토어 수수료를 따로 계산하는 위탁 전용 계산기가 있습니다.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('consignment')}
+                  className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  국내 위탁 계산기 열기
+                  <span aria-hidden="true">→</span>
+                </button>
+              </section>
+            )}
+
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
               <div className="lg:col-span-5">
                 <MarginCalculatorPanel
@@ -542,9 +694,11 @@ export default function App() {
       <footer className="mt-12 border-t border-slate-200 bg-white">
         <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-5 flex flex-wrap items-center justify-between gap-4 text-xs text-slate-500">
           <p>
-            부가세 계산은 해외구매대행 소명(순수수료 매출) 기준 참고치이며, 실제 신고 시 세무 대리인 기준을 확인하세요.
+            {activeTab === 'consignment'
+              ? '국내 위탁 부가세는 매출 전액 기준입니다. 간이과세자(소매업 부가가치율 15%) 1.5%로 계산했으며, 실제 신고는 세무 대리인 기준을 확인하세요.'
+              : '부가세 계산은 해외구매대행 소명(순수수료 매출) 기준 참고치이며, 실제 신고 시 세무 대리인 기준을 확인하세요.'}
           </p>
-          <p className="whitespace-nowrap">셀러마진 · 스마트스토어 구매대행 워크벤치</p>
+          <p className="whitespace-nowrap">셀러마진 · 스마트스토어 구매대행·위탁 워크벤치</p>
         </div>
       </footer>
 
